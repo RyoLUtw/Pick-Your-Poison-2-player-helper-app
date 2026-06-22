@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poison Rank Lock-In</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --text: #242424;
+      --muted: #666;
+      --border: #d8d2c4;
+      --selected: #222;
+      --selectedText: #fff;
+      --danger: #a23b3b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .interface-wrapper {
+      display: contents;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px;
+    }
+
+    main {
+      width: min(560px, 100%);
+    }
+
+    h1 {
+      text-align: center;
+      margin: 0 0 8px;
+      font-size: clamp(1.8rem, 5vw, 3rem);
+    }
+
+    .subtitle {
+      text-align: center;
+      color: var(--muted);
+      margin-bottom: 24px;
+      line-height: 1.45;
+    }
+
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status.locked {
+      color: #fff;
+      background: var(--selected);
+      border-color: var(--selected);
+    }
+
+    label {
+      font-weight: 800;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      font-size: 2.4rem;
+      padding: 16px;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      text-align: center;
+      font-weight: 900;
+    }
+
+    .side-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 2px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      transition: transform 0.08s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.primary {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    button.warning {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    button.selected {
+      background: var(--selected);
+      color: var(--selectedText);
+      border-color: var(--selected);
+    }
+
+    button:disabled,
+    input:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .confirm {
+      width: 100%;
+    }
+
+    .record {
+      border: 2px dashed var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      background: #fafafa;
+      min-height: 108px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .record.hidden-record {
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .record-value {
+      font-size: 1.5rem;
+      font-weight: 900;
+      line-height: 1.55;
+    }
+
+    .rules {
+      margin-top: 22px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.98rem;
+    }
+
+    @media (max-width: 500px) {
+      body {
+        padding: 14px;
+      }
+
+      .card {
+        padding: 18px;
+      }
+
+      .action-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Poison Rank Lock-In</h1>
+    <p class="subtitle">One player secretly locks in where the newly drawn Poison card belongs. Reveal it after the other player guesses.</p>
+
+    <section class="card">
+      <div class="status-row">
+        <strong>Current Round</strong>
+        <span class="status" id="status">Not locked</span>
+      </div>
+
+      <div class="interface-wrapper" id="inputInterface">
+        <div>
+          <label for="positionNumber">Position number</label>
+          <input id="positionNumber" type="number" min="1" step="1" placeholder="e.g. 3" />
+        </div>
+
+        <div>
+          <label>Placement</label>
+          <div class="side-buttons">
+            <button class="side-button" data-side="Left">Left</button>
+            <button class="side-button" data-side="Right">Right</button>
+          </div>
+        </div>
+
+        <button class="confirm primary" id="confirmBtn">Confirm & Hide</button>
+      </div>
+
+      <div class="interface-wrapper" id="recordInterface" hidden>
+        <div class="action-row">
+          <button id="showBtn">Show Record</button>
+          <button id="hideBtn">Hide Record</button>
+        </div>
+
+        <div class="record hidden-record" id="record">Locked and hidden</div>
+
+        <button class="warning" id="newRoundBtn">New Round / Clear</button>
+      </div>
+    </section>
+
+    <p class="rules">
+      Suggested use: the choosing player enters the correct position secretly, taps <strong>Confirm & Hide</strong>, then hands the device away. After the other player guesses, tap <strong>Show Record</strong> to verify.
+    </p>
+  </main>
+
+  <script>
+    const state = {
+      number: "",
+      side: null,
+      locked: false,
+      revealed: false
+    };
+
+    const numberInput = document.getElementById("positionNumber");
+    const sideButtons = [...document.querySelectorAll(".side-button")];
+    const inputInterface = document.getElementById("inputInterface");
+    const recordInterface = document.getElementById("recordInterface");
+    const confirmBtn = document.getElementById("confirmBtn");
+    const showBtn = document.getElementById("showBtn");
+    const hideBtn = document.getElementById("hideBtn");
+    const newRoundBtn = document.getElementById("newRoundBtn");
+    const statusEl = document.getElementById("status");
+    const recordEl = document.getElementById("record");
+
+    function escapeHTML(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function render() {
+      inputInterface.hidden = state.locked;
+      recordInterface.hidden = !state.locked;
+
+      numberInput.value = state.number;
+      numberInput.disabled = state.locked;
+      confirmBtn.disabled = state.locked;
+
+      sideButtons.forEach(btn => {
+        const isSelected = btn.dataset.side === state.side;
+        btn.classList.toggle("selected", isSelected);
+        btn.disabled = state.locked;
+      });
+
+      statusEl.textContent = state.locked ? "Locked" : "Not locked";
+      statusEl.classList.toggle("locked", state.locked);
+
+      if (!state.locked || !state.revealed) {
+        recordEl.className = "record hidden-record";
+        recordEl.textContent = state.locked ? "Locked and hidden" : "Record hidden";
+      } else {
+        recordEl.className = "record";
+        recordEl.innerHTML = `
+          <div class="record-value">
+            Position: ${escapeHTML(state.number)}<br>
+            Side: ${escapeHTML(state.side)}
+          </div>
+        `;
+      }
+    }
+
+    numberInput.addEventListener("input", () => {
+      if (state.locked) return;
+      state.number = numberInput.value;
+    });
+
+    sideButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (state.locked) return;
+        state.side = btn.dataset.side;
+        render();
+      });
+    });
+
+    confirmBtn.addEventListener("click", () => {
+      if (!state.number || !state.side) {
+        alert("Choose a number and Left/Right before confirming.");
+        return;
+      }
+
+      state.locked = true;
+      state.revealed = false;
+      render();
+    });
+
+    showBtn.addEventListener("click", () => {
+      if (!state.locked) {
+        alert("Confirm a record first.");
+        return;
+      }
+      state.revealed = true;
+      render();
+    });
+
+    hideBtn.addEventListener("click", () => {
+      state.revealed = false;
+      render();
+    });
+
+    newRoundBtn.addEventListener("click", () => {
+      const hasData = state.locked || state.number || state.side;
+      if (hasData && !confirm("Start a new round and clear the current record?")) return;
+
+      state.number = "";
+      state.side = null;
+      state.locked = false;
+      state.revealed = false;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
